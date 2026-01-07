@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+import { colorPresets } from '@/lib/colors';
 
 interface ImageProcessorProps {
   processedImageUrl: string | null;
@@ -23,6 +24,9 @@ export const ImageProcessor = ({ processedImageUrl, onImageProcessed, currentFil
   const [brightness, setBrightness] = useState([100]);
   const [controlsExpanded, setControlsExpanded] = useState(false);
   const [colorsFlipped, setColorsFlipped] = useState(false);
+  const [selectedPreset, setSelectedPreset] = useState(colorPresets[0]);
+
+  const [color2Name, color1Name] = selectedPreset.name.split(' & ');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
@@ -110,16 +114,16 @@ export const ImageProcessor = ({ processedImageUrl, onImageProcessed, currentFil
           blendRatio = 0.15 + midFactor * 0.35;
         }
         
-        // Define more saturated duotone colors
-        // Hero Green - deeper, more saturated
-        const color1R = colorsFlipped ? 255 : 15;
-        const color1G = colorsFlipped ? 95 : 85;
-        const color1B = colorsFlipped ? 200 : 45;
+        // Get colors from selected preset
+        const { color1, color2 } = selectedPreset.colors;
+
+        const color1R = colorsFlipped ? color2.r : color1.r;
+        const color1G = colorsFlipped ? color2.g : color1.g;
+        const color1B = colorsFlipped ? color2.b : color1.b;
         
-        // Brave Pink - more vibrant
-        const color2R = colorsFlipped ? 15 : 255;
-        const color2G = colorsFlipped ? 85 : 95;
-        const color2B = colorsFlipped ? 45 : 200;
+        const color2R = colorsFlipped ? color1.r : color2.r;
+        const color2G = colorsFlipped ? color1.g : color2.g;
+        const color2B = colorsFlipped ? color1.b : color2.b;
         
         // Enhanced color mixing with individual saturation control
         const duotoneR = Math.round(color1R + (color2R - color1R) * blendRatio);
@@ -163,7 +167,7 @@ export const ImageProcessor = ({ processedImageUrl, onImageProcessed, currentFil
     } finally {
       setProcessing(false);
     }
-  }, [pinkIntensity, greenIntensity, contrast, brightness, colorsFlipped]);
+  }, [pinkIntensity, greenIntensity, contrast, brightness, colorsFlipped, selectedPreset]);
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
@@ -370,12 +374,39 @@ export const ImageProcessor = ({ processedImageUrl, onImageProcessed, currentFil
             }`}
           >
             <div className="p-6 space-y-6 pb-10">
+              {/* Color Preset Selector */}
+              <div>
+                <label className="text-sm font-medium text-white mb-3 block">Color Preset</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {colorPresets.map((preset) => (
+                    <Button
+                      key={preset.name}
+                      variant={selectedPreset.name === preset.name ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => {
+                        setSelectedPreset(preset);
+                        if (currentFile) {
+                          processImage(currentFile);
+                        }
+                      }}
+                      className={`text-xs h-auto py-2 ${
+                        selectedPreset.name === preset.name
+                          ? 'bg-gradient-primary'
+                          : 'bg-white/10 border-white/20'
+                      }`}
+                    >
+                      {preset.name}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
               {/* Color Flip Toggle */}
               <div className="mb-6">
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-medium text-white flex items-center gap-2">
                     <Repeat className="h-4 w-4" />
-                    {colorsFlipped ? "Green & Pink" : "Pink & Green"}
+                    {colorsFlipped ? `${color1Name} & ${color2Name}` : `${color2Name} & ${color1Name}`}
                   </label>
                   <Switch
                     checked={colorsFlipped}
@@ -396,7 +427,7 @@ export const ImageProcessor = ({ processedImageUrl, onImageProcessed, currentFil
                   <label className="text-sm font-medium text-white flex items-center justify-between mb-3">
                     <span className="flex items-center gap-2">
                       <Palette className={`h-4 w-4 ${colorsFlipped ? "text-green-300" : "text-pink-300"}`} />
-                      {colorsFlipped ? "Green" : "Pink"} Intensity
+                      {colorsFlipped ? color1Name : color2Name} Intensity
                     </span>
                     <span className={`font-bold ${colorsFlipped ? "text-green-300" : "text-pink-300"}`}>{pinkIntensity[0]}%</span>
                   </label>
@@ -414,7 +445,7 @@ export const ImageProcessor = ({ processedImageUrl, onImageProcessed, currentFil
                   <label className="text-sm font-medium text-white flex items-center justify-between mb-3">
                     <span className="flex items-center gap-2">
                       <Palette className={`h-4 w-4 ${colorsFlipped ? "text-pink-300" : "text-green-300"}`} />
-                      {colorsFlipped ? "Pink" : "Green"} Intensity
+                      {colorsFlipped ? color2Name : color1Name} Intensity
                     </span>
                     <span className={`font-bold ${colorsFlipped ? "text-pink-300" : "text-green-300"}`}>{greenIntensity[0]}%</span>
                   </label>
